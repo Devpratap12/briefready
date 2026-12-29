@@ -33,30 +33,36 @@ export async function POST(request: Request) {
       );
     }
 
-    const res = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": process.env.GEMINI_API_KEY!,
-        },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: rules }] },
-          contents: [{ role: "user", parts: [{ text }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseJsonSchema: schema,
-          },
-        }),
+        const body = JSON.stringify({
+      systemInstruction: { parts: [{ text: rules }] },
+      contents: [{ role: 'user', parts: [{ text }] }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseJsonSchema: schema,
       },
-    );
+    })
+
+    // Try the main model twice, then a backup
+    const models = ['gemini-3.5-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']
+    let res!: Response
+    for (const model of models) {
+      res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': process.env.GEMINI_API_KEY!,
+          },
+          body,
+        },
+      )
+      if (res.ok) break
+      console.error(model, res.status, await res.text())
+      await new Promise((r) => setTimeout(r, 1500))
+    }
     if (!res.ok) {
-      console.error(await res.text());
-      return Response.json(
-        { error: "AI service failed. Try again." },
-        { status: 502 },
-      );
+      return Response.json({ error: 'AI service is busy. Please try again.' }, { status: 502 })
     }
 
     const data = await res.json();
