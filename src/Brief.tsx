@@ -1,11 +1,26 @@
 import { useState } from "react";
 
 export type Item = {
+  category?: string;
   text: string;
   label: string;
   quote: string;
   question: string;
 };
+
+// Most important first: scope, date and cost before preferences
+const PRIORITY = [
+  "pages",
+  "features",
+  "deadline",
+  "budget",
+  "content",
+  "done",
+  "deliverable",
+  "design",
+  "other",
+];
+const rank = (i: Item) => PRIORITY.indexOf(i.category ?? "other");
 
 export default function Brief({ items }: { items: Item[] }) {
   const confirmed = items.filter((i) => i.label === "Confirmed");
@@ -30,6 +45,7 @@ export default function Brief({ items }: { items: Item[] }) {
   const [questions, setQuestions] = useState(
     open
       .filter((i) => i.question)
+      .sort((a, b) => rank(a) - rank(b))
       .map((i, n) => `${n + 1}. ${i.question}`)
       .join("\n"),
   );
