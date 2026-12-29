@@ -1,17 +1,21 @@
 import { useState } from "react";
-import Brief from "./Brief";
+import Brief, { type Item } from "./Brief";
+
+const EXAMPLE =
+  "Need a simple site for my bakery with a menu and contact form. I'll send photos. Need it before Diwali.";
 
 export default function App() {
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState("");
-  const [items, setItems] = useState<
-    { text: string; label: string; quote: string; question: string }[]
-  >([]);
+  const [items, setItems] = useState<Item[]>([]);
   const [status, setStatus] = useState("");
+  const [selected, setSelected] = useState("");
+  const loading = status === "Analysing...";
 
   async function review() {
     setSubmitted(text);
     setItems([]);
+    setSelected("");
     setStatus("Analysing...");
     try {
       const res = await fetch("/api/analyze", {
@@ -27,49 +31,85 @@ export default function App() {
     }
   }
 
-  return (
-    <main style={{ maxWidth: 800, margin: "0 auto", padding: 20 }}>
-      <h1>BriefReady</h1>
-      <p>Paste a client request to get a draft brief.</p>
+  const at = selected ? submitted.indexOf(selected) : -1;
+  const order = ["Confirmed", "Unclear", "Needs review", "Missing"];
 
+  return (
+    <main>
+      <h1>BriefReady</h1>
+      <p>
+        Paste a client request. See what is confirmed, what is unclear and what
+        to ask.
+      </p>
       <textarea
-        rows={8}
+        rows={6}
         maxLength={4000}
-        style={{ width: "100%", boxSizing: "border-box", padding: 10 }}
-        placeholder="Build a modern website quickly"
+        placeholder="Paste the client's message here"
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
       <p>
         <small>
-          Your text will be sent to an AI service. Remove private details.
+          Your text is sent to an AI service. Remove private details.
         </small>
       </p>
-
-      <button disabled={!text.trim()} onClick={review}>
+      <button
+        className="primary"
+        disabled={!text.trim() || loading}
+        onClick={review}
+      >
         Review request
+      </button>{" "}
+      <button disabled={loading} onClick={() => setText(EXAMPLE)}>
+        Try an example
       </button>
+      <p role="status">{status}</p>
+      {items.length > 0 && (
+        <>
+          <div className="columns">
+            <section className="original">
+              <h2>Original request</h2>
+              <p className="card">
+                {at < 0 ? (
+                  submitted
+                ) : (
+                  <>
+                    {submitted.slice(0, at)}
+                    <mark>{selected}</mark>
+                    {submitted.slice(at + selected.length)}
+                  </>
+                )}
+              </p>
+              <small>Click a finding to highlight its source.</small>
+            </section>
 
-      {submitted && (
-        <section>
-          <h2>Original request</h2>
-          <p style={{ whiteSpace: "pre-wrap" }}>{submitted}</p>
-        </section>
+            <section>
+              <h2>Findings</h2>
+              {[...items]
+                .sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label))
+                .map((i, n) => (
+                  <div
+                    key={n}
+                    className="card"
+                    onClick={() => setSelected(i.quote)}
+                  >
+                    <span className={"tag " + i.label.split(" ")[0]}>
+                      {i.label}
+                    </span>{" "}
+                    <b>{i.text}</b>
+                    {i.quote && (
+                      <p>
+                        <em>“{i.quote}”</em>
+                      </p>
+                    )}
+                    {i.question && <p>Ask: {i.question}</p>}
+                  </div>
+                ))}
+            </section>
+          </div>
+          <Brief items={items} />
+        </>
       )}
-      <p>{status}</p>
-      {items.map((i, n) => (
-        <p key={n}>
-          <b>[{i.label}]</b> {i.text}
-          {i.quote && <em> “{i.quote}”</em>}
-          {i.question && (
-            <>
-              <br />
-              Ask: {i.question}
-            </>
-          )}
-        </p>
-      ))}
-      {items.length > 0 && <Brief items={items} />}
     </main>
   );
 }
