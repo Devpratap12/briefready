@@ -39,6 +39,33 @@ quote must be one continuous piece of the request, copied character for characte
 If something is clearly requested, such as a website, list it as its own Confirmed point, and list vague words about it separately as Unclear.
 Set category for every point ("done" means definition of done). text is a short topic name such as "Design style" or "Timeline", not the vague word itself.`;
 
+// Code-level safety net for vague wording the AI may miss
+const VAGUE: Record<string, [string, string]> = {
+  modern: ["Design style", "Can you share websites whose style you like?"],
+  simple: ["Level of simplicity", "Which pages and features must the simple version include?"],
+  clean: ["Design style", "Can you share an example of the clean look you mean?"],
+  asap: ["Timeline", "What exact date do you need this by?"],
+  quickly: ["Timeline", "What exact date do you need this by?"],
+  soon: ["Timeline", "What exact date do you need this by?"],
+};
+
+type Point = { category?: string; text: string; label: string; quote: string; question: string };
+
+export function flagVague(text: string, items: Point[]): Point[] {
+  const extra: Point[] = [];
+  for (const [word, [topic, question]] of Object.entries(VAGUE)) {
+    const found = text.match(new RegExp(`\\b${word}\\b`, "i"))?.[0];
+    const covered = [...items, ...extra].some(
+      (i) => i.label === "Unclear" && i.quote.toLowerCase().includes(word),
+    );
+    if (found && !covered) {
+      const category = topic === "Timeline" ? "deadline" : "design";
+      extra.push({ category, text: topic, label: "Unclear", quote: found, question });
+    }
+  }
+  return [...items, ...extra];
+}
+
 export async function POST(request: Request) {
   try {
     const { text } = await request.json();
@@ -97,6 +124,8 @@ export async function POST(request: Request) {
         ? { ...i, label: "Needs review", quote: "" }
         : i,
     );
+    const flagged = flagVague(text, checked);
+
     // Fixed checklist: add any decision the AI left out
     const decisions = [
       [
@@ -124,7 +153,7 @@ export async function POST(request: Request) {
     ];
     const missing = decisions
       .filter(
-        ([c]) => !checked.some((i: { category?: string }) => i.category === c),
+        ([c]) => !flagged.some((i: { category?: string }) => i.category === c),
       )
       .map(([category, text, question]) => ({
         category,
@@ -134,7 +163,7 @@ export async function POST(request: Request) {
         question,
       }));
 
-    return Response.json({ items: [...checked, ...missing] });
+    return Response.json({ items: [...flagged, ...missing] });
   } catch (e) {
     console.error(e);
     return Response.json({ error: "Something went wrong." }, { status: 500 });

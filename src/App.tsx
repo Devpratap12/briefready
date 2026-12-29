@@ -1,5 +1,5 @@
-import { useState } from "react";
-import Brief, { type Item } from "./Brief";
+import { useEffect, useState } from "react";
+import Brief, { load, save, type Item } from "./Brief";
 
 const EXAMPLES = [
   "Need a simple site for my bakery with a menu and contact form. I'll send photos. Need it before Diwali.",
@@ -10,14 +10,40 @@ const EXAMPLES = [
 ];
 
 export default function App() {
-  const [text, setText] = useState("");
-  const [submitted, setSubmitted] = useState("");
-  const [items, setItems] = useState<Item[]>([]);
+  const [text, setText] = useState(() => load("br-text", ""));
+  const [submitted, setSubmitted] = useState(() => load("br-submitted", ""));
+  const [items, setItems] = useState<Item[]>(() => load("br-items", []));
+  const [filter, setFilter] = useState("All");
   const [status, setStatus] = useState("");
   const [selected, setSelected] = useState("");
   const loading = status === "Analysing...";
 
+  useEffect(() => save("br-text", text), [text]);
+  useEffect(() => {
+    save("br-submitted", submitted);
+    save("br-items", items);
+  }, [submitted, items]);
+
+  function clearBrief() {
+    try {
+      localStorage.removeItem("br-brief");
+      localStorage.removeItem("br-questions");
+    } catch {
+      // Nothing saved to clear
+    }
+  }
+
+  function reset() {
+    clearBrief();
+    setText("");
+    setSubmitted("");
+    setItems([]);
+    setStatus("");
+  }
+
   async function review() {
+    clearBrief();
+    setFilter("All");
     setSubmitted(text);
     setItems([]);
     setSelected("");
@@ -39,15 +65,19 @@ export default function App() {
   const at = selected ? submitted.indexOf(selected) : -1;
   const order = ["Confirmed", "Unclear", "Needs review", "Missing"];
 
+  const count = (label: string) => items.filter((i) => i.label === label).length;
+  const percent = items.length ? Math.round((count("Confirmed") / items.length) * 100) : 0;
+
   return (
     <main>
-      <h1>BriefReady</h1>
-      <p>
-        Paste a client request. See what is confirmed, what is unclear and what
-        to ask.
-      </p>
+      <header>
+        <h1>Brief<span>Ready</span></h1>
+        <p>Turn a vague client message into a clear project brief, without guessing.</p>
+      </header>
+      <section className="panel">
       <textarea
-        rows={6}
+        rows={5}
+        aria-label="Client request"
         maxLength={4000}
         placeholder="Paste the client's message here"
         value={text}
@@ -74,9 +104,26 @@ export default function App() {
       >
         Try another example
       </button>
-      <p role="status">{status}</p>
+        {(text || items.length > 0) && (
+          <button disabled={loading} onClick={reset}>Start over</button>
+        )}
+      </section>
+      <p role="status" className={loading ? "loading" : ""}>{status}</p>
       {items.length > 0 && (
         <>
+          <section className="panel">
+            <b>{percent}% of points confirmed</b>
+            <progress value={percent} max={100} />
+            <div className="filters">
+              {["All", ...order].map((label) =>
+                label === "All" || count(label) ? (
+                  <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>
+                    {label} ({label === "All" ? items.length : count(label)})
+                  </button>
+                ) : null,
+              )}
+            </div>
+          </section>
           <div className="columns">
             <section className="original">
               <h2>Original request</h2>
@@ -96,12 +143,15 @@ export default function App() {
 
             <section>
               <h2>Findings</h2>
-              {[...items]
+              {items
+                .filter((i) => filter === "All" || i.label === filter)
                 .sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label))
                 .map((i, n) => (
                   <div
                     key={n}
                     className="card"
+                    tabIndex={0}
+                    onKeyDown={(e) => e.key === "Enter" && setSelected(i.quote)}
                     onClick={() => setSelected(i.quote)}
                   >
                     <span className={"tag " + i.label.split(" ")[0]}>
@@ -118,7 +168,7 @@ export default function App() {
                 ))}
             </section>
           </div>
-          <Brief items={items} />
+          <Brief key={submitted} items={items} />
         </>
       )}
     </main>

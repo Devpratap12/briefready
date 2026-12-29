@@ -1,32 +1,26 @@
-# React + TypeScript + Vite
+# BriefReady
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Turns a vague client request into a clear, editable project brief, without presenting guesses as facts.
 
-Currently, two official plugins are available:
+**Live demo:** https://briefready-mu-tawny.vercel.app
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
+- Findings labelled Confirmed, Unclear or Missing, with filters and a confirmation meter
+- Exact-quote check: unsupported points are marked Needs review
+- Code-level vague-word flags and a fixed decision checklist
+- Original request beside the findings, with quote highlighting
+- Editable brief and prioritised questions: copy, client message, Markdown download
+- Drafts saved in the browser; light and dark mode
 
-## React Compiler
+## How it works
+Browser -> `/api/analyze` (Vercel function) -> Gemini (structured JSON) -> quote check -> vague-word flags -> decision checklist -> UI
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Tech
+React, TypeScript, Vite, Vercel serverless functions, Gemini API, Vitest
 
-## Expanding the Oxlint configuration
+## Run
+`npm install`, then `npm run dev` for the interface and `npm test` for tests.
+The analysis API runs on Vercel and needs the `GEMINI_API_KEY` environment variable.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Privacy
+Request text is sent to Google's Gemini API, whose free tier may use it to improve Google products. Drafts are stored in your browser; use Start over to clear them.
