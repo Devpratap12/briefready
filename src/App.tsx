@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Brief from "./Brief";
 
 export default function App() {
   const [text, setText] = useState("");
@@ -68,6 +69,7 @@ export default function App() {
           )}
         </p>
       ))}
+      {items.length > 0 && <Brief items={items} />}
     </main>
   );
 }
