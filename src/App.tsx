@@ -1,8 +1,13 @@
 import { useState } from "react";
 import Brief, { type Item } from "./Brief";
 
-const EXAMPLE =
-  "Need a simple site for my bakery with a menu and contact form. I'll send photos. Need it before Diwali.";
+const EXAMPLES = [
+  "Need a simple site for my bakery with a menu and contact form. I'll send photos. Need it before Diwali.",
+  "Build a modern website quickly",
+  "We want an online store for our clothing brand with UPI payments. Budget is 30,000 rupees. Launch ASAP.",
+  "Can you make a portfolio for me? Keep it clean. 4 pages: Home, About, Work, Contact. I'll write the text.",
+  "Our coaching centre needs a page where students can register. My colleague will share the course details next week.",
+];
 
 export default function App() {
   const [text, setText] = useState("");
@@ -60,8 +65,14 @@ export default function App() {
       >
         Review request
       </button>{" "}
-      <button disabled={loading} onClick={() => setText(EXAMPLE)}>
-        Try an example
+      <button
+        disabled={loading}
+        onClick={() => {
+          const others = EXAMPLES.filter((e) => e !== text);
+          setText(others[Math.floor(Math.random() * others.length)]);
+        }}
+      >
+        Try another example
       </button>
       <p role="status">{status}</p>
       {items.length > 0 && (
